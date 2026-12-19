@@ -548,6 +548,7 @@ screen_write_reset(struct screen_write_ctx *ctx)
 	struct screen	*s = ctx->s;
 
 	screen_write_flush(ctx);
+	screen_write_alternateoff(ctx, NULL, 0);
 	screen_reset_tabs(s);
 	screen_write_scrollregion(ctx, 0, screen_size_y(s) - 1);
 

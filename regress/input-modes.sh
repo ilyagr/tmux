@@ -2,8 +2,26 @@
 
 . ./input-common.inc
 
+check_alternate_off()
+{
+	actual=$($TMUX display-message -p -t "$1:" '#{alternate_on}')
+	if [ "$actual" != 0 ]; then
+		echo "FAIL: $1 still in alternate screen"
+		exit_status=1
+	fi
+}
+
 start_pane alternate 10 3 'MAIN\033[?1049hALT\033[?1049lZ\n'
 check_capture alternate 'MAINZ'
+
+# A full reset (RIS) or send-keys -R also leaves the alternate screen.
+start_pane ris 10 3 'MAIN\033[?1049hALT\033cZ\n'
+check_capture ris 'Z'
+check_alternate_off ris
+
+start_pane resetkeys 10 3 'MAIN\033[?1049hALT'
+$TMUX send-keys -R -t resetkeys: || exit 1
+check_alternate_off resetkeys
 
 start_pane osc133 20 12 'xx\033]133;A\007p>\033]133;B\007cmd\nxy\033]133;P;k=s\007more\nxz\033]133;A;k=s\007more\nxw\033]133;P;k=c\007more\nxv\033]133;A;k=c\007more\nzz\033]133;C\007out\033]133;D;7\007\nq\033]133;C\007bad\033]133;D;-1\007\nqq\033]133;C\007big\033]133;D;300\007\nzzz\033]133;C\007ok\033]133;D\007\n'
 check_capture osc133 'xxp>cmd
