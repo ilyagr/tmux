@@ -837,16 +837,19 @@ cmd_mouse_pane(struct mouse_event *m, struct session **sp,
 }
 
 /*
- * Replace the first %% or any %idx in template by s. %% is intended for use in
- * single quotes, so ' is escaped. %%% and %idx% are for double quotes, so a
- * list of special characters is escaped. %idx is left unescaped.
+ * Replace the first %% or any %idx in template by s. If %% is inside single
+ * quotes in the template, ' is escaped so it cannot end them; anywhere else
+ * (including an argument in {}, where the quotes have already been removed by
+ * the parser) the escape would become part of the text so ' is left alone. %%%
+ * and %idx% are for double quotes, so a list of special characters is escaped.
+ * %idx is left unescaped.
  */
 char *
 cmd_template_replace(const char *template, const char *s, int idx)
 {
-	char			 ch, *buf;
+	char			 ch, *buf, inside = '\0';
 	const char		*ptr, *cp, dquote[] = "\"\\$;~";
-	int			 replaced;
+	int			 replaced, escaped = 0;
 	size_t			 len, slen;
 	enum { NQ, SQ, DQ }	 quote;
 
@@ -874,7 +877,7 @@ cmd_template_replace(const char *template, const char *s, int idx)
 					break;
 				replaced = 1;
 				ptr++;
-				quote = SQ;
+				quote = (inside == '\'') ? SQ : NQ;
 				if (*ptr == '%') {
 					quote = DQ;
 					ptr++;
@@ -899,8 +902,20 @@ cmd_template_replace(const char *template, const char *s, int idx)
 				buf[len++] = *cp;
 			}
 			buf[len] = '\0';
+			escaped = 0;
 			continue;
 		}
+
+		/* Work out if the next character is inside quotes. */
+		if (escaped)
+			escaped = 0;
+		else if (ch == '\\' && inside != '\'')
+			escaped = 1;
+		else if (inside == '\0' && (ch == '\'' || ch == '"'))
+			inside = ch;
+		else if (ch == inside)
+			inside = '\0';
+
 		if (len > SIZE_MAX - 2)
 			fatalx("argument too long");
 		buf = xrealloc(buf, len + 2);

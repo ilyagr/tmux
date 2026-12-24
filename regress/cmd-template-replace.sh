@@ -12,6 +12,8 @@ LC_ALL=C.UTF-8
 LANG=C.UTF-8
 export TERM LC_ALL LANG
 
+. ./regress-common.inc
+
 [ -z "$TEST_TMUX" ] && TEST_TMUX=$(readlink -f ../tmux)
 TMP=$(test_tmpdir) || exit 1
 TMUX_TMPDIR="$TMP"
@@ -98,6 +100,23 @@ $IN bind -n M-i command-prompt -p 'one,two' 'set -g @double_index "%2%"' ||
 $IN bind -n M-n command-prompt -p '(none)' \
 	"set -g @plain no-template-markers" ||
 	exit 1
+$IN bind -n M-q command-prompt -p '(in double)' 'set -g @r "%%"' ||
+	exit 1
+$IN bind -n M-o command-prompt -p '(mixed)' \
+	"set -g @r \"it's '%%'\"" ||
+	exit 1
+
+# The arguments of commands in {} have already been parsed and are not parsed
+# again after the replacement, unless the argument is itself a command.
+cat >"$TMP/bindings.conf" <<'EOF' || exit 1
+bind -n M-b command-prompt -p '(braces)' { set -g @r '%%' }
+bind -n M-v command-prompt -p '(braces double)' { set -g @r "x%%y" }
+bind -n M-u command-prompt -p '(braces unquoted)' { set -g @r %% }
+bind -n M-w command-prompt -p '(braces nested)' {
+	if-shell -F 1 "set -g @r '%%'"
+}
+EOF
+$IN source-file "$TMP/bindings.conf" || exit 1
 
 $OUT new -d -x80 -y24 || exit 1
 $OUT set -g status off || exit 1
@@ -114,6 +133,55 @@ payload="can't ; set -g @marker changed ; done"
 accept_prompt M-s "$payload"
 wait_option @r "$payload"
 wait_option @marker unchanged
+
+# Inside double quotes a single quote is not special, so it is not escaped.
+reset_options
+accept_prompt M-q "$payload"
+wait_option @r "$payload"
+wait_option @marker unchanged
+reset_options
+accept_prompt M-o "$payload"
+wait_option @r "it's '$payload'"
+wait_option @marker unchanged
+
+# Nor is it special in {}, whichever quotes were used.
+for key in M-b M-u; do
+	reset_options
+	accept_prompt "$key" "$payload"
+	wait_option @r "$payload"
+	wait_option @marker unchanged
+done
+reset_options
+accept_prompt M-v "$payload"
+wait_option @r "x${payload}y"
+wait_option @marker unchanged
+
+# But it is if the argument in {} is another command with its own quotes.
+reset_options
+accept_prompt M-w "$payload"
+wait_option @r "$payload"
+wait_option @marker unchanged
+
+# A chooser turns a command in {} back into a string and parses it again.
+$IN set-buffer -b "it's" data || exit 1
+for template in "{ set -g @r '%%' }" "\"set -g @r '%%'\""; do
+	reset_options
+	echo "choose-buffer -N $template" >"$TMP/choose.conf" || exit 1
+	$IN source-file "$TMP/choose.conf" || exit 1
+	wait_for_output 1 $IN display-message -p '#{pane_in_mode}' ||
+		fail "choose-buffer did not start"
+	$OUT send-keys Enter || exit 1
+	wait_option @r "it's"
+	wait_for_output 0 $IN display-message -p '#{pane_in_mode}' ||
+		fail "choose-buffer did not exit"
+done
+
+# The default bindings use '%%' in {}.
+$OUT send-keys C-b , C-u || exit 1
+$OUT send-keys -l "it's" || exit 1
+$OUT send-keys Enter || exit 1
+wait_for_output "it's" $IN display-message -p '#{window_name}' ||
+	fail "window was not renamed to it's"
 
 # Only the first %% is replaced.
 reset_options
