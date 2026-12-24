@@ -23,6 +23,12 @@ start_pane resetkeys 10 3 'MAIN\033[?1049hALT'
 $TMUX send-keys -R -t resetkeys: || exit 1
 check_alternate_off resetkeys
 
+# It also forgets the cursor saved by 1049h, so a later 1049l leaves the
+# cursor where it is.
+start_pane riscursor 10 5 'A\nB\nC\033[?1049h\033cX\033[?1049lY'
+check_capture riscursor 'XY'
+check_cursor riscursor 2,0
+
 start_pane osc133 20 12 'xx\033]133;A\007p>\033]133;B\007cmd\nxy\033]133;P;k=s\007more\nxz\033]133;A;k=s\007more\nxw\033]133;P;k=c\007more\nxv\033]133;A;k=c\007more\nzz\033]133;C\007out\033]133;D;7\007\nq\033]133;C\007bad\033]133;D;-1\007\nqq\033]133;C\007big\033]133;D;300\007\nzzz\033]133;C\007ok\033]133;D\007\n'
 check_capture osc133 'xxp>cmd
 xymore
