@@ -548,6 +548,16 @@ screen_write_reset(struct screen_write_ctx *ctx)
 	struct screen	*s = ctx->s;
 
 	screen_write_flush(ctx);
+
+	/*
+	 * Leave the alternate screen and forget the saved cursor, as respawn
+	 * does. Restore the cursor when leaving so that if the size changed,
+	 * only the lines below it are trimmed, as for 1049l.
+	 */
+	screen_write_alternateoff(ctx, NULL, 1);
+	s->saved_cx = UINT_MAX;
+	s->saved_cy = UINT_MAX;
+
 	screen_reset_tabs(s);
 	screen_write_scrollregion(ctx, 0, screen_size_y(s) - 1);
 

@@ -2,8 +2,44 @@
 
 . ./input-common.inc
 
+check_alternate()
+{
+	actual=$($TMUX display-message -p -t "$1:" '#{alternate_on}')
+	if [ "$actual" != "$2" ]; then
+		echo "FAIL: $1 alternate_on is $actual, expected $2"
+		exit_status=1
+	fi
+}
+
 start_pane alternate 10 3 'MAIN\033[?1049hALT\033[?1049lZ\n'
 check_capture alternate 'MAINZ'
+
+# A full reset (RIS) or send-keys -R also leaves the alternate screen.
+start_pane ris 10 3 'MAIN\033[?1049hALT\033cZ\n'
+check_capture ris 'Z'
+check_alternate ris 0
+
+start_pane resetkeys 10 3 'MAIN\033[?1049hALT'
+check_alternate resetkeys 1
+$TMUX send-keys -R -t resetkeys: || exit 1
+check_alternate resetkeys 0
+
+# It also forgets the cursor saved by 1049h, so a later 1049l leaves the
+# cursor where it is.
+start_pane riscursor 10 5 'A\nB\nC\033[?1049h\033cX\033[?1049lY'
+check_capture riscursor 'XY'
+check_cursor riscursor 2,0
+
+# The main screen goes into the history, even if the pane was made smaller
+# while in the alternate screen.
+lines=$(i=1; while [ $i -le 30 ]; do printf '%s\\n' $i; i=$((i + 1)); done)
+start_pane_history shrink 20 10 "$lines\\033[?1049hALT"
+$TMUX resize-window -t shrink: -y 5 || exit 1
+$TMUX send-keys -R -t shrink: || exit 1
+check_alternate shrink 0
+$TMUX capture-pane -p -t shrink: -S - -E - | normalize_capture >"$TMP"
+printf '%b' "$lines" >"$EXP"
+cmp -s "$TMP" "$EXP" || fail shrink
 
 start_pane osc133 20 12 'xx\033]133;A\007p>\033]133;B\007cmd\nxy\033]133;P;k=s\007more\nxz\033]133;A;k=s\007more\nxw\033]133;P;k=c\007more\nxv\033]133;A;k=c\007more\nzz\033]133;C\007out\033]133;D;7\007\nq\033]133;C\007bad\033]133;D;-1\007\nqq\033]133;C\007big\033]133;D;300\007\nzzz\033]133;C\007ok\033]133;D\007\n'
 check_capture osc133 'xxp>cmd
