@@ -898,6 +898,17 @@ input_free(struct input_ctx *ictx)
 	free(ictx);
 }
 
+/* Clear the program status on a full reset. */
+static void
+input_reset_program_status(struct window_pane *wp)
+{
+	if (wp == NULL || wp->program_state == NULL)
+		return;
+	window_pane_clear_program_status(wp, 1);
+	server_status_window(wp->window);
+	server_redraw_window_borders(wp->window);
+}
+
 /* Reset input state and clear screen. */
 void
 input_reset(struct input_ctx *ictx, int clear)
@@ -908,6 +919,7 @@ input_reset(struct input_ctx *ictx, int clear)
 	input_reset_cell(ictx);
 
 	if (clear && wp != NULL) {
+		input_reset_program_status(wp);
 		if (TAILQ_EMPTY(&wp->modes))
 			screen_write_start_pane(sctx, wp, &wp->base);
 		else
@@ -1491,11 +1503,7 @@ input_esc_dispatch(struct input_ctx *ictx)
 
 	switch (entry->type) {
 	case INPUT_ESC_RIS:
-		if (ictx->wp != NULL && ictx->wp->program_state != NULL) {
-			window_pane_clear_program_status(ictx->wp, 1);
-			server_status_window(ictx->wp->window);
-			server_redraw_window_borders(ictx->wp->window);
-		}
+		input_reset_program_status(ictx->wp);
 		colour_palette_clear(ictx->palette);
 		input_reset_cell(ictx);
 		screen_write_reset(sctx);

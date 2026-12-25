@@ -138,6 +138,9 @@ lifecycle()
 		check_status prompt: "$expected"
 		start_pane clear 80 5 "\033]7501;state=$state:app=clnkr:msg=aGVsbG8=\007\033c\033c"
 		check_status clear: '||'
+		start_pane resetkeys 80 5 "\033]7501;state=$state:app=clnkr:msg=aGVsbG8=\007"
+		$TMUX send-keys -R -t resetkeys: || exit 1
+		check_status resetkeys: '||'
 		start_pane respawn 80 5 "\033]7501;state=$state:app=clnkr:msg=aGVsbG8=\007"
 		$TMUX respawn-pane -k -t respawn: "printf '\033]2;respawned\007'; $INPUT_HOLD" || exit 1
 		wait_for_output respawned $TMUX display-message -p -t respawn: '#{pane_title}' || exit 1
