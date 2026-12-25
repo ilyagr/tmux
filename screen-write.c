@@ -3509,9 +3509,6 @@ screen_write_alternateon(struct screen_write_ctx *ctx, struct grid_cell *gc,
 	struct window_pane		*wp = ctx->wp;
 	int				 pending;
 
-	if (wp != NULL && !options_get_number(wp->options, "alternate-screen"))
-		return;
-
 	screen_write_flush(ctx);
 	if (!screen_alternate_on(ctx->s, gc, cursor))
 		return;
@@ -3545,9 +3542,6 @@ screen_write_alternateoff(struct screen_write_ctx *ctx, struct grid_cell *gc,
 {
 	struct tty_ctx		 ttyctx;
 	struct window_pane	*wp = ctx->wp;
-
-	if (wp != NULL && !options_get_number(wp->options, "alternate-screen"))
-		return;
 
 	screen_write_flush(ctx);
 	if (!screen_alternate_off(ctx->s, gc, cursor))

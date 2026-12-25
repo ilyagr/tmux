@@ -2142,6 +2142,17 @@ input_csi_dispatch_rm(struct input_ctx *ictx)
 	}
 }
 
+/* Is the program allowed to use the alternate screen? */
+static int
+input_alternate_screen(struct input_ctx *ictx)
+{
+	struct window_pane	*wp = ictx->wp;
+
+	if (wp == NULL)
+		return (1);
+	return (options_get_number(wp->options, "alternate-screen"));
+}
+
 /* Handle CSI private RM. */
 static void
 input_csi_dispatch_rm_private(struct input_ctx *ictx)
@@ -2192,10 +2203,12 @@ input_csi_dispatch_rm_private(struct input_ctx *ictx)
 			break;
 		case 47:
 		case 1047:
-			screen_write_alternateoff(sctx, gc, 0);
+			if (input_alternate_screen(ictx))
+				screen_write_alternateoff(sctx, gc, 0);
 			break;
 		case 1049:
-			screen_write_alternateoff(sctx, gc, 1);
+			if (input_alternate_screen(ictx))
+				screen_write_alternateoff(sctx, gc, 1);
 			break;
 		case 2004:
 			screen_write_mode_clear(sctx, MODE_BRACKETPASTE);
@@ -2296,10 +2309,12 @@ input_csi_dispatch_sm_private(struct input_ctx *ictx)
 			break;
 		case 47:
 		case 1047:
-			screen_write_alternateon(sctx, gc, 0);
+			if (input_alternate_screen(ictx))
+				screen_write_alternateon(sctx, gc, 0);
 			break;
 		case 1049:
-			screen_write_alternateon(sctx, gc, 1);
+			if (input_alternate_screen(ictx))
+				screen_write_alternateon(sctx, gc, 1);
 			break;
 		case 2004:
 			screen_write_mode_set(sctx, MODE_BRACKETPASTE);

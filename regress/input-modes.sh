@@ -41,6 +41,21 @@ $TMUX capture-pane -p -t shrink: -S - -E - | normalize_capture >"$TMP"
 printf '%b' "$lines" >"$EXP"
 cmp -s "$TMP" "$EXP" || fail shrink
 
+# A reset leaves the alternate screen even if alternate-screen was turned
+# off after the pane entered it.
+start_pane altoff 10 3 'MAIN\033[?1049hALT'
+$TMUX set-option -p -t altoff: alternate-screen off || exit 1
+$TMUX send-keys -R -t altoff: || exit 1
+check_alternate altoff 0
+
+# alternate-screen also applies to input while the pane is in a mode.
+$TMUX set-option -g alternate-screen off || exit 1
+$TMUX new-window -t altoff: '' || exit 1
+$TMUX copy-mode -t altoff: || exit 1
+printf '\033[?1049h' | $TMUX display-message -I -t altoff: || exit 1
+check_alternate altoff 0
+$TMUX set-option -g alternate-screen on || exit 1
+
 start_pane osc133 20 12 'xx\033]133;A\007p>\033]133;B\007cmd\nxy\033]133;P;k=s\007more\nxz\033]133;A;k=s\007more\nxw\033]133;P;k=c\007more\nxv\033]133;A;k=c\007more\nzz\033]133;C\007out\033]133;D;7\007\nq\033]133;C\007bad\033]133;D;-1\007\nqq\033]133;C\007big\033]133;D;300\007\nzzz\033]133;C\007ok\033]133;D\007\n'
 check_capture osc133 'xxp>cmd
 xymore
