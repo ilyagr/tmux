@@ -56,6 +56,26 @@ printf '\033[?1049h' | $TMUX display-message -I -t altoff: || exit 1
 check_alternate altoff 0
 $TMUX set-option -g alternate-screen on || exit 1
 
+# The main screen also goes into the history if the reset comes while the
+# pane is in a mode, and so does a cleared screen.
+start_pane_history resetmode 10 4 'MAIN1\nMAIN2\n\033[?1049hALT'
+$TMUX copy-mode -t resetmode: || exit 1
+$TMUX send-keys -R -t resetmode: || exit 1
+$TMUX send-keys -X -t resetmode: cancel || exit 1
+check_alternate resetmode 0
+$TMUX capture-pane -p -t resetmode: -S - -E - | normalize_capture >"$TMP"
+printf 'MAIN1\nMAIN2\n' >"$EXP"
+cmp -s "$TMP" "$EXP" || fail resetmode
+
+$TMUX new-window -t resetmode: '' || exit 1
+printf 'A\r\nB' | $TMUX display-message -I -t resetmode: || exit 1
+$TMUX copy-mode -t resetmode: || exit 1
+printf '\033[2J' | $TMUX display-message -I -t resetmode: || exit 1
+$TMUX send-keys -X -t resetmode: cancel || exit 1
+$TMUX capture-pane -p -t resetmode: -S - -E - | normalize_capture >"$TMP"
+printf 'A\nB\n' >"$EXP"
+cmp -s "$TMP" "$EXP" || fail clearmode
+
 start_pane osc133 20 12 'xx\033]133;A\007p>\033]133;B\007cmd\nxy\033]133;P;k=s\007more\nxz\033]133;A;k=s\007more\nxw\033]133;P;k=c\007more\nxv\033]133;A;k=c\007more\nzz\033]133;C\007out\033]133;D;7\007\nq\033]133;C\007bad\033]133;D;-1\007\nqq\033]133;C\007big\033]133;D;300\007\nzzz\033]133;C\007ok\033]133;D\007\n'
 check_capture osc133 'xxp>cmd
 xymore

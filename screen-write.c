@@ -2130,6 +2130,19 @@ screen_write_carriagereturn(struct screen_write_ctx *ctx)
 	screen_write_set_cursor(ctx, 0, -1);
 }
 
+/* Should clearing the whole screen scroll it into the history? */
+static int
+screen_write_scroll_on_clear(struct screen_write_ctx *ctx)
+{
+	if (~ctx->s->grid->flags & GRID_HISTORY)
+		return (0);
+	if (ctx->flags & SCREEN_WRITE_SCROLL_ON_CLEAR)
+		return (1);
+	if (ctx->wp == NULL)
+		return (0);
+	return (options_get_number(ctx->wp->options, "scroll-on-clear"));
+}
+
 /* Clear to end of screen from cursor. */
 void
 screen_write_clearendofscreen(struct screen_write_ctx *ctx, u_int bg)
@@ -2150,11 +2163,7 @@ screen_write_clearendofscreen(struct screen_write_ctx *ctx, u_int bg)
 #endif
 
 	/* Scroll into history if it is enabled and clearing entire screen. */
-	if (s->cx == 0 &&
-	    s->cy == 0 &&
-	    (gd->flags & GRID_HISTORY) &&
-	    ctx->wp != NULL &&
-	    options_get_number(ctx->wp->options, "scroll-on-clear"))
+	if (s->cx == 0 && s->cy == 0 && screen_write_scroll_on_clear(ctx))
 		grid_view_clear_history(gd, bg);
 	else {
 		if (s->cx <= sx - 1) {
@@ -2243,9 +2252,7 @@ screen_write_clearscreen(struct screen_write_ctx *ctx, u_int bg)
 #endif
 
 	/* Scroll into history if it is enabled. */
-	if ((s->grid->flags & GRID_HISTORY) &&
-	    ctx->wp != NULL &&
-	    options_get_number(ctx->wp->options, "scroll-on-clear"))
+	if (screen_write_scroll_on_clear(ctx))
 		grid_view_clear_history(s->grid, bg);
 	else {
 #ifdef ENABLE_IMAGES

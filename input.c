@@ -909,6 +909,27 @@ input_reset_program_status(struct window_pane *wp)
 	server_redraw_window_borders(wp->window);
 }
 
+/* Start writing to the pane's screen. */
+static void
+input_start_write(struct input_ctx *ictx)
+{
+	struct screen_write_ctx	*sctx = &ictx->ctx;
+	struct window_pane	*wp = ictx->wp;
+
+	/*
+	 * NULL wp if there is a mode set as don't want to update the tty, but
+	 * keep the pane's scroll-on-clear.
+	 */
+	if (TAILQ_EMPTY(&wp->modes))
+		screen_write_start_pane(sctx, wp, &wp->base);
+	else {
+		screen_write_start(sctx, &wp->base);
+		if (options_get_number(wp->options, "scroll-on-clear"))
+			sctx->flags |= SCREEN_WRITE_SCROLL_ON_CLEAR;
+	}
+	sctx->flags |= SCREEN_WRITE_INPUT;
+}
+
 /* Reset input state and clear screen. */
 void
 input_reset(struct input_ctx *ictx, int clear)
@@ -920,11 +941,7 @@ input_reset(struct input_ctx *ictx, int clear)
 
 	if (clear && wp != NULL) {
 		input_reset_program_status(wp);
-		if (TAILQ_EMPTY(&wp->modes))
-			screen_write_start_pane(sctx, wp, &wp->base);
-		else
-			screen_write_start(sctx, &wp->base);
-		sctx->flags |= SCREEN_WRITE_INPUT;
+		input_start_write(ictx);
 		screen_write_reset(sctx);
 		screen_write_stop(sctx);
 	}
@@ -1110,12 +1127,7 @@ input_parse_buffer(struct window_pane *wp, const u_char *buf, size_t len)
 	if (!TAILQ_EMPTY(&wp->modes))
 		wp->flags |= PANE_UNSEENCHANGES;
 
-	/* NULL wp if there is a mode set as don't want to update the tty. */
-	if (TAILQ_EMPTY(&wp->modes))
-		screen_write_start_pane(sctx, wp, &wp->base);
-	else
-		screen_write_start(sctx, &wp->base);
-	sctx->flags |= SCREEN_WRITE_INPUT;
+	input_start_write(ictx);
 
 	log_debug("%s: %%%u %s, %zu bytes: %.*s", __func__, wp->id,
 	    ictx->state->name, len, (int)len, buf);
